@@ -99,6 +99,14 @@ private fun AetherScreen(onBack: () -> Unit) {
     var fragmentDelay by remember { mutableStateOf(V2PlasAether.fragmentDelay) }
     var routeBlock by remember { mutableStateOf(V2PlasAether.routeBlock) }
     var routeDirect by remember { mutableStateOf(V2PlasAether.routeDirect) }
+    var mode by remember { mutableStateOf(V2PlasAether.mode) }
+    var torMode by remember { mutableStateOf(V2PlasAether.torMode) }
+    var torBridgeMode by remember { mutableStateOf(V2PlasAether.torBridgeMode) }
+    var torBridges by remember { mutableStateOf(V2PlasAether.torBridges) }
+    var psiphonMode by remember { mutableStateOf(V2PlasAether.psiphonMode) }
+    var psiphonShape by remember { mutableStateOf(V2PlasAether.psiphonShape) }
+    var psiphonRegion by remember { mutableStateOf(V2PlasAether.psiphonRegion) }
+    var psiphonServerEntries by remember { mutableStateOf(V2PlasAether.psiphonServerEntries) }
     val log = remember { V2PlasAether.lastLog }
 
     fun setEnabled(value: Boolean) {
@@ -108,7 +116,7 @@ private fun AetherScreen(onBack: () -> Unit) {
     }
 
     Scaffold(contentWindowInsets = WindowInsets(0), topBar = {
-        AppTopBar(title = "موتور شبکه", onBackClick = onBack)
+        AppTopBar(title = "تونل Aether", onBackClick = onBack)
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Row(
@@ -130,7 +138,8 @@ private fun AetherScreen(onBack: () -> Unit) {
                     Text(
                         when {
                             !supported -> "کتابخانهٔ موتور شبکه برای این معماری در بستهٔ برنامه موجود نیست."
-                            enabled -> "موتور داخلی در اتصال بعدی همراه کانفیگ انتخاب‌شده اجرا می‌شود."
+                            enabled && mode == V2PlasAetherCore.ONLY_AETHER -> "Aether در اتصال بعدی به‌تنهایی مسیر خروجی اینترنت خواهد بود."
+                            enabled -> "Aether در اتصال بعدی همراه کانفیگ انتخاب‌شده اجرا می‌شود."
                             else -> "با خاموش‌بودن این موتور، اتصال عادی V2 Plas بدون تغییر اجرا می‌شود."
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -140,16 +149,117 @@ private fun AetherScreen(onBack: () -> Unit) {
                 Switch(checked = enabled, onCheckedChange = { setEnabled(it) }, enabled = supported)
             }
 
+            AetherCard("حالت اتصال Aether") {
+                Choice("همراه کانفیگ", "گوشی → تونل Aether → کانفیگ انتخاب‌شدهٔ V2 Plas → اینترنت", mode == V2PlasAetherCore.WITH_CONFIG) {
+                    mode = V2PlasAetherCore.WITH_CONFIG
+                    V2PlasAether.mode = mode
+                }
+                Choice("فقط Aether", "گوشی → تونل Aether → اینترنت؛ خروجی کانفیگ V2 Plas در این حالت استفاده نمی‌شود.", mode == V2PlasAetherCore.ONLY_AETHER) {
+                    mode = V2PlasAetherCore.ONLY_AETHER
+                    V2PlasAether.mode = mode
+                }
+            }
+
             AetherCard("معماری اتصال") {
                 Text(
-                    "گوشی → تونل شبکهٔ داخلی (لایهٔ بیرونی) → کانفیگ انتخاب‌شدهٔ V2 Plas (لایهٔ داخلی) → اینترنت",
+                    if (mode == V2PlasAetherCore.ONLY_AETHER)
+                        "گوشی → Aether → اینترنت"
+                    else
+                        "گوشی → تونل Aether → کانفیگ انتخاب‌شدهٔ V2 Plas → اینترنت",
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "این موتور به‌صورت کتابخانهٔ بومی داخل فرایند VPN اجرا می‌شود. برنامهٔ جداگانه، داشبورد مستقل یا اتصال مستقیم بدون کانفیگ وجود ندارد؛ کانفیگ انتخابی همیشه در زنجیره باقی می‌ماند.",
+                    if (mode == V2PlasAetherCore.ONLY_AETHER)
+                        "در این حالت اتصال خروجی فقط از SOCKS محلی Aether عبور می‌کند و سرور انتخاب‌شدهٔ V2 Plas به‌عنوان پراکسی خروجی استفاده نمی‌شود."
+                    else
+                        "Aether به‌صورت کتابخانهٔ بومی اجرا می‌شود و ارتباط شبکه‌ای کانفیگ انتخاب‌شده را حمل می‌کند. اتصال همچنان با دکمهٔ عادی V2 Plas مدیریت می‌شود.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            AetherCard("Tor داخلی Aether") {
+                listOf(
+                    Triple(V2PlasAetherCore.OFF, "خاموش", "بدون لایهٔ Tor"),
+                    Triple(V2PlasAetherCore.CHAIN, "Tor داخل تونل Aether", "Aether → تونل اصلی → Tor → اینترنت"),
+                    Triple(V2PlasAetherCore.REVERSE, "تونل Aether از مسیر Tor", "Aether از اتصال Tor برای رسیدن به دروازه استفاده می‌کند؛ فقط پروتکل‌های TCP-compatible"),
+                    Triple(V2PlasAetherCore.ONLY, "فقط Tor", "بدون تونل اصلی Aether؛ پراکسی خروجی Tor"),
+                ).forEach { (value, title, detail) ->
+                    Choice(title, detail, torMode == value) {
+                        torMode = value
+                        V2PlasAether.torMode = value
+                    }
+                }
+                if (torMode != V2PlasAetherCore.OFF) {
+                    Text("پل‌های Tor", style = MaterialTheme.typography.titleSmall)
+                    listOf(
+                        Triple("auto", "خودکار", "دریافت و انتخاب خودکار پل‌ها"),
+                        Triple("none", "بدون پل", "اتصال مستقیم Tor"),
+                        Triple("custom", "پل‌های سفارشی", "هر خط یک Bridge معتبر"),
+                    ).forEach { (value, title, detail) ->
+                        Choice(title, detail, torBridgeMode == value) {
+                            torBridgeMode = value
+                            V2PlasAether.torBridgeMode = value
+                        }
+                    }
+                    if (torBridgeMode == "custom") {
+                        OutlinedTextField(
+                            value = torBridges,
+                            onValueChange = { torBridges = it; V2PlasAether.torBridges = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("آدرس پل‌های Tor") },
+                            placeholder = { Text("هر پل در یک خط") },
+                            minLines = 3,
+                            maxLines = 8,
+                            textStyle = TextStyle(fontSize = 11.sp, textDirection = TextDirection.Ltr),
+                        )
+                    }
+                }
+            }
+
+            AetherCard("Psiphon داخلی Aether") {
+                listOf(
+                    Triple(V2PlasAetherCore.OFF, "خاموش", "بدون Psiphon"),
+                    Triple(V2PlasAetherCore.CHAIN, "Psiphon داخل تونل Aether", "Aether → تونل اصلی → Psiphon → اینترنت"),
+                    Triple(V2PlasAetherCore.REVERSE, "تونل Aether از مسیر Psiphon", "دروازهٔ Aether از مسیر Psiphon پیدا می‌شود؛ حامل TCP"),
+                    Triple(V2PlasAetherCore.ONLY, "فقط Psiphon", "بدون تونل اصلی Aether؛ پراکسی خروجی Psiphon"),
+                ).forEach { (value, title, detail) ->
+                    Choice(title, detail, psiphonMode == value) {
+                        psiphonMode = value
+                        V2PlasAether.psiphonMode = value
+                    }
+                }
+                if (psiphonMode != V2PlasAetherCore.OFF) {
+                    listOf(
+                        Triple("auto", "خودکار", "انتخاب خودکار روش اتصال"),
+                        Triple("cdn", "CDN", "اتصال fronted از طریق CDN"),
+                        Triple("direct", "مستقیم", "بدون CDN fronting"),
+                    ).forEach { (value, title, detail) ->
+                        Choice(title, detail, psiphonShape == value) {
+                            psiphonShape = value
+                            V2PlasAether.psiphonShape = value
+                        }
+                    }
+                    OutlinedTextField(
+                        value = psiphonRegion,
+                        onValueChange = { psiphonRegion = it.filter(Char::isLetter).uppercase().take(2); V2PlasAether.psiphonRegion = psiphonRegion },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("کشور خروجی (کد دوحرفی، اختیاری؛ مثل DE)") },
+                        singleLine = true,
+                        textStyle = TextStyle(textDirection = TextDirection.Ltr),
+                    )
+                    OutlinedTextField(
+                        value = psiphonServerEntries,
+                        onValueChange = { psiphonServerEntries = it; V2PlasAether.psiphonServerEntries = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("فهرست سرورهای Psiphon (اختیاری)") },
+                        placeholder = { Text("Server entries؛ هر ورودی در یک خط") },
+                        minLines = 3,
+                        maxLines = 8,
+                        textStyle = TextStyle(fontSize = 10.sp, textDirection = TextDirection.Ltr),
+                    )
+                    Text("Psiphon برای اجرا به کتابخانهٔ بومی همراه برنامه نیاز دارد؛ اگر فایل آن موجود نباشد اتصال به‌صورت امن متوقف می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
 
             AetherCard("پروتکل تونل") {
