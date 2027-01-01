@@ -197,17 +197,10 @@ jobs:
           echo "== Hardcoded original package in source (for diagnosis) =="
           grep -rn "com\.v2ray\.ang" src/main --include=*.kt --include=*.xml --include=*.java 2>/dev/null | grep -v "^src/main/java/com/v2ray/ang/.*:package " | grep -v "import com.v2ray.ang" | head -40 || true
 
-          # Set the first public V2 Plas release label.
-          # The About screen reads BuildConfig.VERSION_NAME, so it updates automatically.
-          sed -i -E 's/versionName = "[^"]+"/versionName = "1.1.05"/' "$GRADLE_FILE"
-          grep -n "versionName = " "$GRADLE_FILE" | head -3
-
-          # make every build a higher version so it installs over the previous one
-          CUR_VC=$(grep -oE 'versionCode = [0-9]+' "$GRADLE_FILE" | grep -oE '[0-9]+' | head -1)
-          if [ -n "$CUR_VC" ]; then
-            sed -i -E "s/versionCode = [0-9]+/versionCode = $((CUR_VC + GITHUB_RUN_NUMBER))/" "$GRADLE_FILE"
-          fi
-          grep -n "versionCode = " "$GRADLE_FILE" | head -3
+          # Pin the 1.1.06 release version and Android versionCode.
+          sed -i -E 's/versionName = "[^"]+"/versionName = "1.1.06"/' "$GRADLE_FILE"
+          sed -i -E 's/versionCode = [0-9]+/versionCode = 1106/' "$GRADLE_FILE"
+          grep -nE "version(Name|Code) = " "$GRADLE_FILE" | head -3
 
           # 2) app name in every language file
           for f in src/main/res/values*/strings.xml; do
@@ -635,7 +628,7 @@ jobs:
             TARGET_ENV="${RUST_TARGET//-/_}"
             export "BORING_BSSL_RUST_CPPLIB_${TARGET_ENV}=static:-bundle=c++"
             echo "Building Aether C ABI library for $ABI ($RUST_TARGET)"
-            cargo ndk -t "$ABI" --platform 29 build --release --lib
+            cargo ndk -t "$ABI" --platform 29 build --release --lib --features tor
             LIB="target/$RUST_TARGET/release/libaether.so"
             if [ ! -s "$LIB" ]; then
               echo "::error::Aether shared library missing: $LIB"
@@ -684,6 +677,28 @@ jobs:
             readelf -h "$OUT/lyrebird" | grep -Fq "$MACHINE"
             mkdir -p "$GITHUB_WORKSPACE/V2rayNG/app/libs/$ABI"
             install -m 755 "$OUT/lyrebird" "$GITHUB_WORKSPACE/V2rayNG/app/libs/$ABI/libv2plaspt.so"
+            install -m 755 "$OUT/lyrebird" "$GITHUB_WORKSPACE/V2rayNG/app/libs/$ABI/liblyrebird.so"
+          done
+
+      # Aether's Psiphon mode launches this pinned Android PIE from nativeLibraryDir.
+      - name: Build Psiphon transport for Android ARM ABIs
+        env:
+          NDK: ${{ steps.aether_ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          BIN_DIR="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          LICENSES="$GITHUB_WORKSPACE/V2rayNG/app/src/main/assets/licenses"
+          for spec in "arm64-v8a:arm64::aarch64-linux-android29-clang:AArch64" "armeabi-v7a:arm:7:armv7a-linux-androideabi29-clang:ARM"; do
+            IFS=: read -r ABI ARCH ARM CC_NAME MACHINE <<< "$spec"
+            OUT="$RUNNER_TEMP/psiphon-$ABI"
+            mkdir -p "$OUT"
+            CC="$BIN_DIR/$CC_NAME" bash "$GITHUB_WORKSPACE/aether-source/psiphon-build.sh" android "$ARCH" "$OUT" "$ARM" "$LICENSES"
+            BIN="$OUT/psiphon-tunnel-core"
+            test -s "$BIN"
+            readelf -h "$BIN" | grep -Eq 'Type:[[:space:]]+DYN'
+            readelf -h "$BIN" | grep -Fq "$MACHINE"
+            install -m 755 "$BIN" "$GITHUB_WORKSPACE/V2rayNG/app/libs/$ABI/libpsiphon.so"
+          done
           done
 
       - name: Save Aether Rust build cache
@@ -701,7 +716,7 @@ jobs:
           set -euo pipefail
           rm -rf aether-source
           rm -rf "$HOME/.cargo/registry" "$HOME/.cargo/git" "$HOME/.rustup/toolchains" "$HOME/.rustup/downloads"
-          rm -rf "$RUNNER_TEMP"/lyrebird-* "$RUNNER_TEMP"/cargo*
+          rm -rf "$RUNNER_TEMP"/lyrebird-* "$RUNNER_TEMP"/psiphon-* "$RUNNER_TEMP"/cargo*
           sudo apt-get clean
           sudo rm -rf /var/lib/apt/lists/*
           df -h /
@@ -728,7 +743,7 @@ jobs:
 
           # Aether is linked into V2 Plas through its C ABI and JNI bridge.
           for ABI in arm64-v8a armeabi-v7a; do
-            for LIB in libaether.so libv2plas_aether_jni.so; do
+            for LIB in libaether.so libv2plas_aether_jni.so libpsiphon.so liblyrebird.so; do
               TARGET="V2rayNG/app/libs/$ABI/$LIB"
               if [ ! -s "$TARGET" ]; then
                 echo "::error::Aether shared library is missing or empty: $TARGET"
@@ -792,7 +807,7 @@ jobs:
               *) EXPECTED_ABIS="" ;;
             esac
             for abi in $EXPECTED_ABIS; do
-              for lib in libaether.so libv2plas_aether_jni.so; do
+              for lib in libaether.so libv2plas_aether_jni.so libpsiphon.so liblyrebird.so; do
                 if ! unzip -l "$apk" | grep -Fq "lib/$abi/$lib"; then
                   echo "::error::$lib for $abi is MISSING in $name"
                   MISSING=1
@@ -876,7 +891,7 @@ jobs:
               *_universal) arch="universal" ;;
               *) arch="universal" ;;
             esac
-            out_apk="out/V2-Plas-1.1.05-${arch}.apk"
+            out_apk="out/V2-Plas-1.1.06-${arch}.apk"
             echo "Signing: $apk -> $out_apk"
             "$BT/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
             KS_PASS="$KS_PASS" K_PASS="$K_PASS" "$BT/apksigner" sign \
@@ -902,7 +917,7 @@ jobs:
         uses: actions/upload-artifact@v4
         continue-on-error: true # GitHub artifact quota must not block APK Release publishing.
         with:
-          name: V2-Plas-1.1.05-build-${{ github.run_number }}
+          name: V2-Plas-1.1.06-build-${{ github.run_number }}
           path: out/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -916,10 +931,10 @@ jobs:
           VERSION=$(grep -oE 'versionName = "[^"]+"' V2rayNG/app/build.gradle.kts | head -1 | grep -oE '"[^"]+"' | tr -d '"' || true)
           if [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas_test1" ] || [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas-test" ] || [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas-public" ]; then
             TAG="test-build-${GITHUB_RUN_NUMBER}"
-            RELEASE_TITLE="V2 Plas 1.1.05 TEST (build ${GITHUB_RUN_NUMBER})"
+            RELEASE_TITLE="V2 Plas 1.1.06 TEST (build ${GITHUB_RUN_NUMBER})"
           else
-            TAG="V1.1.05"
-            RELEASE_TITLE="V2 Plas 1.1.05 (build ${GITHUB_RUN_NUMBER})"
+            TAG="V1.1.06"
+            RELEASE_TITLE="V2 Plas 1.1.06 (build ${GITHUB_RUN_NUMBER})"
           fi
 
           FILES=$(find out -maxdepth 1 -type f -name "*.apk" -print | sort)
