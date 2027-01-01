@@ -30,6 +30,12 @@ object V2PlasAether {
     var torMode: String
         get() = store.decodeString("tor_mode") ?: V2PlasAetherCore.OFF
         set(value) { store.encode("tor_mode", V2PlasAetherCore.normalizeServiceMode(value)) }
+    var torRelayMode: String
+        get() = store.decodeString("tor_relay_mode") ?: "auto"
+        set(value) { store.encode("tor_relay_mode", value.takeIf { it in listOf("auto", "only", "off") } ?: "auto") }
+    var torRelayPorts: String
+        get() = store.decodeString("tor_relay_ports") ?: "web"
+        set(value) { store.encode("tor_relay_ports", value.takeIf { it in listOf("web", "any") } ?: "web") }
     var torBridgeMode: String
         get() = store.decodeString("tor_bridge_mode") ?: "auto"
         set(value) { store.encode("tor_bridge_mode", value.takeIf { it in listOf("auto", "none", "custom") } ?: "auto") }
@@ -173,6 +179,8 @@ object V2PlasAether {
                 torMode = selectedTorMode,
                 torBridgeMode = torBridgeMode,
                 torBridgeFilePath = torBridgeFile.takeIf { it.isFile }?.absolutePath.orEmpty(),
+                torRelayMode = torRelayMode,
+                torRelayPorts = torRelayPorts,
                 psiphonMode = selectedPsiphonMode,
                 psiphonShape = psiphonShape,
                 psiphonRegion = psiphonRegion,
