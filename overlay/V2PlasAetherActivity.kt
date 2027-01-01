@@ -102,6 +102,8 @@ private fun AetherScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(V2PlasAether.mode) }
     var torMode by remember { mutableStateOf(V2PlasAether.torMode) }
     var torBridgeMode by remember { mutableStateOf(V2PlasAether.torBridgeMode) }
+    var torRelayMode by remember { mutableStateOf(V2PlasAether.torRelayMode) }
+    var torRelayPorts by remember { mutableStateOf(V2PlasAether.torRelayPorts) }
     var torBridges by remember { mutableStateOf(V2PlasAether.torBridges) }
     var psiphonMode by remember { mutableStateOf(V2PlasAether.psiphonMode) }
     var psiphonShape by remember { mutableStateOf(V2PlasAether.psiphonShape) }
@@ -200,6 +202,27 @@ private fun AetherScreen(onBack: () -> Unit) {
                         Choice(title, detail, torBridgeMode == value) {
                             torBridgeMode = value
                             V2PlasAether.torBridgeMode = value
+                        }
+                    }
+                    Text("منابع سرورهای خروجی Tor", style = MaterialTheme.typography.titleSmall)
+                    listOf(
+                        Triple("auto", "خودکار", "ترکیب منابع در دسترس Tor"),
+                        Triple("only", "فقط رله‌های عمومی", "استفاده از فهرست رله‌های عمومی"),
+                        Triple("off", "خاموش", "فقط پل‌ها؛ بدون اسکن رله‌های عمومی"),
+                    ).forEach { (value, title, detail) ->
+                        Choice(title, detail, torRelayMode == value) {
+                            torRelayMode = value
+                            V2PlasAether.torRelayMode = value
+                        }
+                    }
+                    Text("پورت‌های قابل بررسی", style = MaterialTheme.typography.titleSmall)
+                    listOf(
+                        Triple("web", "پورت‌های وب", "۸۰ و ۴۴۳"),
+                        Triple("any", "همهٔ پورت‌های مجاز", "دامنهٔ گسترده‌تر پورت‌ها"),
+                    ).forEach { (value, title, detail) ->
+                        Choice(title, detail, torRelayPorts == value) {
+                            torRelayPorts = value
+                            V2PlasAether.torRelayPorts = value
                         }
                     }
                     if (torBridgeMode == "custom") {
