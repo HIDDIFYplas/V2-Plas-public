@@ -1859,6 +1859,16 @@ edit_optional(
     'config?.remarks.orEmpty()',
     "keep profile label access safe when no profile is selected",
 )
+
+# Regression guard: the Aether-only path has no ProfileItem. Keep quota
+# monitoring conditional on a real profile and fail the patch before Gradle
+# if a future edit reintroduces an unsafe nullable access.
+generated_core = tunnel_manager.read_text(encoding="utf-8")
+safe_quota_start = "config?.let { FreeQuotaServiceMonitor.start(it.subscriptionId) }"
+unsafe_quota_start = "FreeQuotaServiceMonitor.start(config.subscriptionId)"
+if safe_quota_start not in generated_core or unsafe_quota_start in generated_core:
+    sys.exit("ERROR: free quota monitor must be null-safe for Aether-only mode")
+print("validated: free quota monitor is skipped when no V2 Plas profile is selected")
 edit(
     Path("V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/MainActivity.kt"),
     """        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
