@@ -785,6 +785,10 @@ jobs:
         working-directory: V2rayNG
         run: |
           chmod +x gradlew
+          echo "===== Generated CoreServiceManager.kt: lines 165-195 ====="
+          nl -ba V2rayNG/app/src/main/java/com/v2ray/ang/core/CoreServiceManager.kt | sed -n '165,195p'
+          echo "===== Nullable ProfileItem property references ====="
+          grep -nE '\\b(config|currentConfig)\\.[A-Za-z_][A-Za-z0-9_]*' V2rayNG/app/src/main/java/com/v2ray/ang/core/CoreServiceManager.kt || true
           ./gradlew assemblePlaystoreRelease --no-daemon --stacktrace
 
       # ---------- Verify ----------
