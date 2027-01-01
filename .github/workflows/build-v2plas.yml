@@ -1,9 +1,6 @@
 name: Build V2 Plas
 
 on:
-  push:
-    branches:
-      - "main"
   workflow_dispatch:
     inputs:
       change_package:
