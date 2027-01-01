@@ -124,3 +124,17 @@ V2 Plas بر پایهٔ [v2rayNG](https://github.com/2dust/v2rayNG) (مجوز GP
 ## موتور شبکهٔ داخلی در V2 Plas
 
 این موتور از منوی تنظیمات V2 Plas و درون همان برنامه کنترل می‌شود؛ برنامه یا اتصال مستقل دیگری اجرا نمی‌شود. کانفیگ انتخاب‌شدهٔ V2 Plas در زنجیره باقی می‌ماند و با خاموش‌کردن موتور، مسیر عادی اتصال V2 Plas کنترل اتصال را در دست دارد. بیلدهای آزمایشی این شاخه در بخش انتشار آزمایشی مخزن قرار می‌گیرند.
+
+
+## Update notices
+
+The app reads the static `public/update.json` manifest from the configured HTTPS Pages feed when it opens, and retries periodically if the device was offline. The file controls the update dialog without a dedicated server:
+
+- `enabled`: show or disable update notices.
+- `versionName`: display version, such as `1.1.07`.
+- `versionCode`: monotonically increasing integer; the app compares this numeric value with its installed Android version code.
+- `title` and `message`: editable notice text.
+- `buttonText`: download button caption.
+- `downloadUrl`: HTTPS GitHub release asset URL.
+
+The “بعداً یادآوری کن” action snoozes that exact version for six hours. A newer `versionCode` is not hidden by an earlier snooze. The initial 1.1.06 manifest is in `public/update.json`; for a later release, update both the build's version and the manifest's version fields and asset URL.
