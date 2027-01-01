@@ -273,6 +273,19 @@ fun RemoteAnnouncementHost() {
     }
 
     when {
+        // A genuine update notice takes priority over the channel invitation,
+        // matching the previous update-dialog behavior.
+        announcement?.versionCode?.let { it > BuildConfig.VERSION_CODE } == true -> {
+            val current = announcement!!
+            AnnouncementDialog(
+                announcement = current,
+                onDismiss = { announcement = null },
+                onOpenLink = { url ->
+                    Utils.openUri(context, url)
+                    announcement = null
+                },
+            )
+        }
         showInvite -> ChannelInviteDialog(
             onClose = { neverShow ->
                 if (neverShow) MmkvManager.encodeSettings(PREF_NEVER_SHOW_CHANNEL_INVITE, "true")
