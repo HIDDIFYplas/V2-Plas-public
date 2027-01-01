@@ -1844,6 +1844,21 @@ edit(
     "coreController.startLoop(runtimeConfig, tunFd)",
     "core starts with the tunnel configuration",
 )
+
+# Nullable profile references are expected in Aether-only mode. Keep all
+# remaining profile metadata reads null-safe in the generated CoreServiceManager.
+edit_optional(
+    tunnel_manager,
+    "config.browserDialerMode",
+    "config?.browserDialerMode ?: 0",
+    "keep browser dialer mode access safe when no profile is selected",
+)
+edit_optional(
+    tunnel_manager,
+    "config.remarks",
+    'config?.remarks.orEmpty()',
+    "keep profile label access safe when no profile is selected",
+)
 edit(
     Path("V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/MainActivity.kt"),
     """        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
