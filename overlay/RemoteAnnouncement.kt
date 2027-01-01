@@ -64,8 +64,8 @@ import java.io.ByteArrayOutputStream
 
 /** Fixed links of the V2 Plas project. */
 object V2PlasLinks {
-    const val TELEGRAM_ID = "@HIDDIFY_plas"
-    const val TELEGRAM_URL = "https://t.me/HIDDIFY_plas"
+    const val TELEGRAM_ID = "@V2_plas"
+    const val TELEGRAM_URL = "https://t.me/V2_plas"
     const val SOURCE_URL = "https://github.com/HIDDIFYplas/V2Plas"
 }
 
@@ -232,7 +232,7 @@ object UpdateNoticeRepository {
                     val parsed = gson.fromJson(String(bytes, Charsets.UTF_8), UpdateNotice::class.java)
                         ?: throw IllegalStateException("update_manifest_invalid")
                     if (parsed.versionCode <= 0 || !parsed.versionName.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) ||
-                        !parsed.downloadUrl.trim().startsWith("https://", true)
+                        !isSafeUpdateLink(parsed.downloadUrl)
                     ) throw IllegalStateException("update_manifest_fields_invalid")
                     MmkvManager.encodeSettings(CACHE_KEY, gson.toJson(parsed))
                     connection.getHeaderField("ETag")?.takeIf { it.isNotBlank() }?.let { MmkvManager.encodeSettings(ETAG_KEY, it) }
@@ -250,7 +250,7 @@ object UpdateNoticeRepository {
 
     fun shouldShow(notice: UpdateNotice): Boolean {
         if (!notice.enabled || notice.versionCode <= BuildConfig.VERSION_CODE) return false
-        if (!notice.downloadUrl.trim().startsWith("https://", true)) return false
+        if (!isSafeUpdateLink(notice.downloadUrl)) return false
         val snoozedVersion = MmkvManager.decodeSettingsString(SNOOZED_VERSION_KEY)?.toIntOrNull() ?: -1
         val snoozedAt = MmkvManager.decodeSettingsString(SNOOZED_AT_KEY)?.toLongOrNull() ?: 0L
         return !(snoozedVersion == notice.versionCode && snoozedAt > 0L &&
@@ -264,6 +264,11 @@ object UpdateNoticeRepository {
 }
 
 private const val PREF_NEVER_SHOW_CHANNEL_INVITE = "pref_v2plas_never_show_channel_invite"
+
+private fun isSafeUpdateLink(url: String): Boolean = runCatching {
+    val parsed = URL(url.trim())
+    parsed.protocol.equals("https", true) && (parsed.host.equals("github.com", true) || parsed.host.endsWith(".githubusercontent.com", true))
+}.getOrDefault(false)
 
 @Composable
 private fun ChannelInviteDialog(onClose: (Boolean) -> Unit, onJoin: (Boolean) -> Unit) {
