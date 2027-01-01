@@ -74,6 +74,8 @@ object V2PlasAetherCore {
         torMode: String = OFF,
         torBridgeMode: String = "auto",
         torBridgeFilePath: String = "",
+        torRelayMode: String = "auto",
+        torRelayPorts: String = "web",
         psiphonMode: String = OFF,
         psiphonShape: String = "auto",
         psiphonRegion: String = "",
@@ -124,6 +126,9 @@ object V2PlasAetherCore {
             ONLY -> args += "--tor-only"
         }
         if (tor != OFF) {
+            val relayMode = torRelayMode.trim().lowercase().takeIf { it in listOf("auto", "only", "off") } ?: "auto"
+            val relayPorts = torRelayPorts.trim().lowercase().takeIf { it in listOf("web", "any") } ?: "web"
+            args += listOf("--tor-relays", relayMode, "--tor-relay-ports", relayPorts)
             when (torBridgeMode.trim().lowercase()) {
                 "none" -> args += "--no-tor-bridges"
                 "custom" -> {
