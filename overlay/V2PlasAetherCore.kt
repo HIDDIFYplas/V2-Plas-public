@@ -15,7 +15,17 @@ object V2PlasAetherCore {
     const val MIM = "mim"
     const val MIM_H2 = "mim-h2"
 
+    const val WITH_CONFIG = "with_config"
+    const val ONLY_AETHER = "only_aether"
+    const val OFF = "off"
+    const val CHAIN = "chain"
+    const val REVERSE = "reverse"
+    const val ONLY = "only"
+
     val PROTOCOLS = listOf(MASQUE, MASQUE_H2, WIREGUARD, GOOL, GOOL_H2, GOOL_CLASSIC, MIM, MIM_H2)
+    fun normalizeMode(value: String?): String = value?.trim()?.lowercase()?.takeIf { it == ONLY_AETHER } ?: WITH_CONFIG
+    fun normalizeServiceMode(value: String?): String = value?.trim()?.lowercase()?.takeIf { it in listOf(OFF, CHAIN, REVERSE, ONLY) } ?: OFF
+    fun normalizePsiphonMode(value: String?): String = value?.trim()?.lowercase()?.takeIf { it in listOf("auto", "cdn", "direct") } ?: "auto"
     val SCANS = listOf("turbo", "balanced", "thorough", "verified", "ironclad")
     val NOIZE_PROFILES = listOf("off", "light", "firewall", "balanced", "gfw", "aggressive")
     val IP_MODES = listOf("v4", "v6", "both")
@@ -60,9 +70,19 @@ object V2PlasAetherCore {
         configPath: String,
         routeBlock: String,
         routeDirect: String,
+        mode: String = WITH_CONFIG,
+        torMode: String = OFF,
+        torBridgeMode: String = "auto",
+        torBridgeFilePath: String = "",
+        psiphonMode: String = OFF,
+        psiphonShape: String = "auto",
+        psiphonRegion: String = "",
+        psiphonServerEntriesPath: String = "",
+        nativeLibDir: String = "",
     ): List<String> {
         val selectedProtocol = normalizeProtocol(protocol)
         val args = mutableListOf("--bind", "127.0.0.1:$socksPort", "--config", configPath)
+        if (nativeLibDir.isNotBlank()) args += listOf("--native-lib-dir", nativeLibDir, "--tor-pt-dir", nativeLibDir)
         when (selectedProtocol) {
             MASQUE -> args += listOf("--masque", "--h3")
             MASQUE_H2 -> args += listOf("--masque", "--h2")
@@ -89,6 +109,44 @@ object V2PlasAetherCore {
         val direct = routeDirect.split(Regex("[,;\\s]+")).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (blocked.isNotEmpty()) args += listOf("--route-block", blocked.joinToString(","))
         if (direct.isNotEmpty()) args += listOf("--route-direct", direct.joinToString(","))
+
+        val tor = normalizeServiceMode(torMode)
+        val psiphon = normalizeServiceMode(psiphonMode)
+        if (tor == ONLY && psiphon != OFF || psiphon == ONLY && tor != OFF) {
+            throw IllegalArgumentException("حالت مستقل Tor یا Psiphon را نمی‌توان هم‌زمان با سرویس دیگر فعال کرد.")
+        }
+        if (tor == REVERSE && psiphon == REVERSE) {
+            throw IllegalArgumentException("Tor و Psiphon نمی‌توانند هم‌زمان حامل معکوس تونل باشند.")
+        }
+        when (tor) {
+            CHAIN -> args += "--tor"
+            REVERSE -> args += "--tor-reverse"
+            ONLY -> args += "--tor-only"
+        }
+        if (tor != OFF) {
+            when (torBridgeMode.trim().lowercase()) {
+                "none" -> args += "--no-tor-bridges"
+                "custom" -> {
+                    if (torBridgeFilePath.isBlank()) throw IllegalArgumentException("فایل پل‌های سفارشی Tor خالی است.")
+                    args += listOf("--tor-bridge-file", torBridgeFilePath)
+                }
+                else -> args += "--tor-bridges"
+            }
+        }
+        when (psiphon) {
+            CHAIN -> args += "--psiphon"
+            REVERSE -> args += "--psiphon-reverse"
+            ONLY -> args += "--psiphon-only"
+        }
+        if (psiphon != OFF) {
+            args += listOf("--psiphon-mode", normalizePsiphonMode(psiphonShape))
+            val region = psiphonRegion.trim().uppercase()
+            if (region.isNotEmpty()) {
+                require(region.matches(Regex("[A-Z]{2}"))) { "کد کشور Psiphon باید دو حرف انگلیسی باشد." }
+                args += listOf("--psiphon-region", region)
+            }
+            if (psiphonServerEntriesPath.isNotBlank()) args += listOf("--psiphon-server-entries", psiphonServerEntriesPath)
+        }
         return args
     }
 
@@ -96,7 +154,27 @@ object V2PlasAetherCore {
         """{"protocol":"socks","settings":{"address":"127.0.0.1","port":$port}}"""
     ).asJsonObject.apply { addProperty("tag", V2PlasTunnelCore.HOP_TAG) }
 
-    /** Always keeps the selected V2 Plas profile as the active proxy and chains it through Aether. */
+    /** Uses Aether as the only remote transport; the selected profile is not used as an exit. */
+    fun buildOnly(config: String, port: Int): String {
+        val root = try { JsonParser.parseString(config).asJsonObject } catch (_: Exception) {
+            throw V2PlasTunnelCore.TunnelException("ساختار تنظیمات پایهٔ VPN قابل خواندن نیست.")
+        }
+        val outbounds = root.getAsJsonArray("outbounds")
+            ?: throw V2PlasTunnelCore.TunnelException("کانفیگ خروجی ندارد.")
+        val index = (0 until outbounds.size()).firstOrNull {
+            outbounds[it].isJsonObject && outbounds[it].asJsonObject.get("tag")?.asString == V2PlasTunnelCore.PROXY_TAG
+        } ?: (0 until outbounds.size()).firstOrNull {
+            outbounds[it].isJsonObject && outbounds[it].asJsonObject.get("protocol")?.asString in
+                setOf("vless", "vmess", "trojan", "socks", "http", "shadowsocks", "wireguard", "hysteria")
+        } ?: throw V2PlasTunnelCore.TunnelException("خروجی پراکسی پایه برای حالت فقط Aether پیدا نشد.")
+        val old = outbounds[index].asJsonObject
+        val tag = old.get("tag")?.asString?.takeIf { it.isNotBlank() } ?: V2PlasTunnelCore.PROXY_TAG
+        val socks = socksOutbound(port).apply { addProperty("tag", tag) }
+        outbounds.set(index, socks)
+        return root.toString()
+    }
+
+    /** Chains the selected V2 Plas profile through Aether's local SOCKS transport. */
     fun build(config: String, port: Int, mainHasCustomFinalMask: Boolean, isIp: (String) -> Boolean): String {
         val helper = JsonObject().apply {
             add("outbounds", com.google.gson.JsonArray().apply { add(socksOutbound(port)) })
