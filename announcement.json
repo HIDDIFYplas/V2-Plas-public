@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "id": "announcement-1.1.06",
   "title": "✅ آپدیت جدید V2PLAS عرضه شد",
   "message": "👇🏻⚡ نسخه جدید را از گیتهاب دانلود کنید",
@@ -7,7 +7,7 @@
   "buttonUrl": "https://github.com/HIDDIFYplas/V2-Plas-public/releases/latest",
   "autoCloseSeconds": 10,
   "showOnce": false,
-  "intervalHours": 2,
+  "intervalHours": 0,
   "imageUrl": "",
   "versionName": "1.1.06",
   "versionCode": 1106
