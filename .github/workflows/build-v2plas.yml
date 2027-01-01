@@ -608,7 +608,7 @@ jobs:
 
       - name: Test patched Aether Fragment implementation
         working-directory: aether-source/aether
-        run: cargo test --lib --no-default-features
+        run: cargo test --lib --features tor
 
       - name: Build Aether shared library and V2 Plas JNI bridge
         working-directory: aether-source/aether
