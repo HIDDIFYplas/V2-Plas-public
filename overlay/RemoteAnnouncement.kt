@@ -387,17 +387,6 @@ fun RemoteAnnouncementHost() {
     }
 
     when {
-        showInvite -> ChannelInviteDialog(
-            onClose = { neverShow ->
-                if (neverShow) MmkvManager.encodeSettings(PREF_NEVER_SHOW_CHANNEL_INVITE, "true")
-                showInvite = false
-            },
-            onJoin = { neverShow ->
-                if (neverShow) MmkvManager.encodeSettings(PREF_NEVER_SHOW_CHANNEL_INVITE, "true")
-                Utils.openUri(context, "https://t.me/V2_plas")
-                showInvite = false
-            },
-        )
         updateNotice != null -> {
             val current = updateNotice!!
             UpdateNoticeDialog(
@@ -413,6 +402,17 @@ fun RemoteAnnouncementHost() {
                 },
             )
         }
+        showInvite -> ChannelInviteDialog(
+            onClose = { neverShow ->
+                if (neverShow) MmkvManager.encodeSettings(PREF_NEVER_SHOW_CHANNEL_INVITE, "true")
+                showInvite = false
+            },
+            onJoin = { neverShow ->
+                if (neverShow) MmkvManager.encodeSettings(PREF_NEVER_SHOW_CHANNEL_INVITE, "true")
+                Utils.openUri(context, "https://t.me/V2_plas")
+                showInvite = false
+            },
+        )
         announcement != null -> {
             val current = announcement!!
             AnnouncementDialog(
