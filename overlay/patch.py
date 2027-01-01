@@ -1795,8 +1795,47 @@ edit(
 tunnel_manager = Path("V2rayNG/app/src/main/java/com/v2ray/ang/core/CoreServiceManager.kt")
 edit(
     tunnel_manager,
+    """        val guid = MmkvManager.getSelectServer() ?: error("No server selected")
+        val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
+
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
+        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        LogUtil.d(AppConfig.TAG, result.content)
+        if (!result.status) {
+            error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+        }
+
+        currentConfig = config
+        var tunFd = vpnInterface?.fd ?: 0
+        val dialerMode = BrowserDialerMode.from(config.browserDialerMode)
+""",
+    """        val aetherOnly = V2PlasAether.enabled &&
+            V2PlasAether.mode == V2PlasAetherCore.ONLY_AETHER
+        val guid = MmkvManager.getSelectServer()
+        if (guid.isNullOrBlank() && !aetherOnly) error("No server selected")
+        val config = guid?.let { MmkvManager.decodeServerConfig(it) }
+        if (guid != null && config == null) error("Failed to decode server config")
+        val resultContent = if (aetherOnly && guid.isNullOrBlank()) {
+            Utils.readTextFromAssets(service, "v2ray_config_with_tun.json")
+                ?: error("Missing asset: v2ray_config_with_tun.json")
+        } else {
+            val result = CoreConfigManager.getV2rayConfig(service, guid!!)
+            if (!result.status) error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+            result.content
+        }
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config?.remarks ?: "Aether only"}")
+        LogUtil.d(AppConfig.TAG, resultContent)
+
+        currentConfig = config
+        var tunFd = vpnInterface?.fd ?: 0
+        val dialerMode = config?.browserDialerMode?.let { BrowserDialerMode.from(it) }
+""",
+    "Aether-only mode can start without a selected V2 Plas profile",
+)
+edit(
+    tunnel_manager,
     "        currentConfig = config\n",
-    "        val runtimeConfig = V2PlasTunnel.applyForConnect(service, guid, result.content)\n        currentConfig = config\n",
+    "        val runtimeConfig = V2PlasTunnel.applyForConnect(service, guid.orEmpty(), resultContent)\n        currentConfig = config\n",
     "tunnel rewrites only the runtime configuration",
 )
 edit(
