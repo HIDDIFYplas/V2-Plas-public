@@ -94,10 +94,10 @@ data class Announcement(
 object AnnouncementRepository {
     const val PREF_LAST_SEEN_ID = "pref_v2plas_last_announcement_id"
     const val PREF_LAST_SHOWN_AT = "pref_v2plas_announcement_last_shown_at"
-    private const val PREF_LAST_FETCH_ATTEMPT = "pref_v2plas_announcement_last_fetch_attempt_v1"
+    private const val PREF_LAST_FETCH_ATTEMPT = "pref_v2plas_announcement_last_fetch_attempt_v2"
     private const val PREF_LAST_FETCH_SUCCESS = "pref_v2plas_announcement_last_fetch_success_v1"
-    private const val PREF_CACHED_JSON = "pref_v2plas_announcement_cache_v1"
-    private const val PREF_ETAG_PREFIX = "pref_v2plas_announcement_etag_"
+    private const val PREF_CACHED_JSON = "pref_v2plas_announcement_cache_v2"
+    private const val PREF_ETAG_PREFIX = "pref_v2plas_announcement_etag_v2_"
     private const val FETCH_INTERVAL_MS = 12L * 60L * 60L * 1000L
     private const val MAX_ANNOUNCEMENT_BYTES = 64 * 1024
     private val gson = Gson()
