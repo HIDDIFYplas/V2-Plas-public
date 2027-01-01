@@ -24,6 +24,31 @@ object V2PlasAether {
     var enabled: Boolean
         get() = store.decodeBool("enabled", false)
         set(value) { store.encode("enabled", value) }
+    var mode: String
+        get() = store.decodeString("mode") ?: V2PlasAetherCore.WITH_CONFIG
+        set(value) { store.encode("mode", V2PlasAetherCore.normalizeMode(value)) }
+    var torMode: String
+        get() = store.decodeString("tor_mode") ?: V2PlasAetherCore.OFF
+        set(value) { store.encode("tor_mode", V2PlasAetherCore.normalizeServiceMode(value)) }
+    var torBridgeMode: String
+        get() = store.decodeString("tor_bridge_mode") ?: "auto"
+        set(value) { store.encode("tor_bridge_mode", value.takeIf { it in listOf("auto", "none", "custom") } ?: "auto") }
+    var torBridges: String
+        get() = store.decodeString("tor_bridges").orEmpty()
+        set(value) { store.encode("tor_bridges", value.take(16_384)) }
+    var psiphonMode: String
+        get() = store.decodeString("psiphon_mode") ?: V2PlasAetherCore.OFF
+        set(value) { store.encode("psiphon_mode", V2PlasAetherCore.normalizeServiceMode(value)) }
+    var psiphonShape: String
+        get() = store.decodeString("psiphon_shape") ?: "auto"
+        set(value) { store.encode("psiphon_shape", V2PlasAetherCore.normalizePsiphonMode(value)) }
+    var psiphonRegion: String
+        get() = store.decodeString("psiphon_region").orEmpty()
+        set(value) { store.encode("psiphon_region", value.trim().uppercase().take(2)) }
+    var psiphonServerEntries: String
+        get() = store.decodeString("psiphon_server_entries").orEmpty()
+        set(value) { store.encode("psiphon_server_entries", value.take(65_536)) }
+
     var protocol: String
         get() = store.decodeString("protocol") ?: V2PlasAetherCore.MASQUE
         set(value) { store.encode("protocol", V2PlasAetherCore.normalizeProtocol(value)) }
@@ -99,6 +124,25 @@ object V2PlasAether {
         return try {
             val home = File(context.filesDir, "aether").apply { mkdirs() }
             val config = File(home, "aether.toml").absolutePath
+            val nativeDir = context.applicationInfo.nativeLibraryDir
+            val selectedTorMode = V2PlasAetherCore.normalizeServiceMode(torMode)
+            val selectedPsiphonMode = V2PlasAetherCore.normalizeServiceMode(psiphonMode)
+            if (selectedPsiphonMode != V2PlasAetherCore.OFF &&
+                !File(nativeDir, "libpsiphon.so").isFile
+            ) {
+                throw V2PlasTunnelCore.TunnelException("هستهٔ Psiphon در این نسخه از برنامه بسته‌بندی نشده است.")
+            }
+            if (selectedTorMode != V2PlasAetherCore.OFF && torBridgeMode != "none" &&
+                !File(nativeDir, "liblyrebird.so").isFile
+            ) {
+                throw V2PlasTunnelCore.TunnelException("ابزار پل‌های Tor در این نسخه از برنامه موجود نیست.")
+            }
+            val torBridgeFile = File(home, "tor-bridges.txt")
+            if (torBridges.isNotBlank()) torBridgeFile.writeText(torBridges, Charsets.UTF_8)
+            else torBridgeFile.delete()
+            val psiphonEntriesFile = File(home, "psiphon-server-entries.txt")
+            if (psiphonServerEntries.isNotBlank()) psiphonEntriesFile.writeText(psiphonServerEntries, Charsets.UTF_8)
+            else psiphonEntriesFile.delete()
             val free = ServerSocket(0).use { it.localPort }
             val selectedProtocol = protocol
             val selectedScan = scan
@@ -125,13 +169,22 @@ object V2PlasAether {
                 configPath = config,
                 routeBlock = routeBlock,
                 routeDirect = routeDirect,
+                mode = mode,
+                torMode = selectedTorMode,
+                torBridgeMode = torBridgeMode,
+                torBridgeFilePath = torBridgeFile.takeIf { it.isFile }?.absolutePath.orEmpty(),
+                psiphonMode = selectedPsiphonMode,
+                psiphonShape = psiphonShape,
+                psiphonRegion = psiphonRegion,
+                psiphonServerEntriesPath = psiphonEntriesFile.takeIf { it.isFile }?.absolutePath.orEmpty(),
+                nativeLibDir = nativeDir,
             )
             val response = parseReply(V2PlasAetherNative.nativeStart(gson.toJson(args)))
             val id = response.get("job")?.asLong
                 ?: throw IllegalStateException("The native engine did not return a job handle.")
             jobId = id
             port = free
-            note("library start: protocol=$selectedProtocol scan=$selectedScan noize=$selectedNoize ip=$selectedIpMode fragment=${selectedProtocol in listOf(V2PlasAetherCore.MASQUE_H2, V2PlasAetherCore.GOOL_H2, V2PlasAetherCore.MIM_H2) && selectedFragment} ech=$selectedEch tlsVerify=$selectedTlsVerify nat64=$selectedNat64")
+            note("library start: mode=$mode protocol=$selectedProtocol tor=$selectedTorMode psiphon=$selectedPsiphonMode scan=$selectedScan")
             free
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "V2PlasAether: native start failed", e)
