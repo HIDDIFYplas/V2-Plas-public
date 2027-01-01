@@ -129,10 +129,13 @@ object V2PlasTunnel {
 
     private fun applyAether(context: Context, guid: String, config: String): String {
         return try {
-            val main = MmkvManager.decodeServerConfig(guid)
-                ?: throw V2PlasTunnelCore.TunnelException("کانفیگ انتخاب‌شده پیدا نشد.")
-            if (main.configType == EConfigType.POLICYGROUP || main.configType == EConfigType.PROXYCHAIN ||
-                main.configType == EConfigType.CUSTOM
+            val standalone = V2PlasAether.mode == V2PlasAetherCore.ONLY_AETHER
+            val main = guid.takeIf { it.isNotBlank() }?.let { MmkvManager.decodeServerConfig(it) }
+            if (!standalone && main == null) {
+                throw V2PlasTunnelCore.TunnelException("برای حالت همراه کانفیگ، ابتدا یک کانفیگ انتخاب کنید.")
+            }
+            if (main != null && (main.configType == EConfigType.POLICYGROUP ||
+                main.configType == EConfigType.PROXYCHAIN || main.configType == EConfigType.CUSTOM)
             ) {
                 throw V2PlasTunnelCore.TunnelException("این نوع کانفیگ در حالت همراه Aether پشتیبانی نمی‌شود.")
             }
@@ -141,7 +144,7 @@ object V2PlasTunnel {
                 V2PlasAetherCore.buildOnly(config, port)
             } else {
                 V2PlasAetherCore.build(
-                    config, port, main.finalMask?.isNullOrBlank() == false, Utils::isPureIpAddress,
+                    config, port, main?.finalMask?.isNullOrBlank() == false, Utils::isPureIpAddress,
                 )
             }
             viaAether = true
