@@ -134,7 +134,7 @@ object V2PlasTunnel {
             if (!standalone && main == null) {
                 throw V2PlasTunnelCore.TunnelException("برای حالت همراه کانفیگ، ابتدا یک کانفیگ انتخاب کنید.")
             }
-            if (main != null && (main.configType == EConfigType.POLICYGROUP ||
+            if (!standalone && main != null && (main.configType == EConfigType.POLICYGROUP ||
                 main.configType == EConfigType.PROXYCHAIN || main.configType == EConfigType.CUSTOM)
             ) {
                 throw V2PlasTunnelCore.TunnelException("این نوع کانفیگ در حالت همراه Aether پشتیبانی نمی‌شود.")
