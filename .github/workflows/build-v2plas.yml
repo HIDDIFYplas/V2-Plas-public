@@ -123,11 +123,13 @@ jobs:
               sys.exit("ERROR: generated FeedEndpoint.kt is missing.")
           source = target.read_text(encoding="utf-8")
           source = source.replace("__V2PLAS_FEED_BASE_URL__", value)
+          if "__V2PLAS_FEED_BASE_URL__" in source:
+              sys.exit("ERROR: feed endpoint placeholder was not replaced.")
+          expected = f'const val BASE_URL = "{value}"'
+          if expected not in source:
+              sys.exit("ERROR: generated FeedEndpoint.kt does not contain the configured feed URL.")
           target.write_text(source, encoding="utf-8")
-          if value:
-              print("Static feed endpoint configured.")
-          else:
-              print("::warning::V2PLAS_FEED_BASE_URL is not set. The app will use only its local cache and will make no feed network requests.")
+          print(f"Static feed endpoint configured and verified: {value}")
           PY
 
       - name: Setup Java 17
