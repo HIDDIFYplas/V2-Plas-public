@@ -1845,6 +1845,24 @@ edit(
     "core starts with the tunnel configuration",
 )
 edit(
+    Path("V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/MainActivity.kt"),
+    """        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
+            toast(R.string.title_file_chooser)
+            return
+        }
+""",
+    """        val aetherOnly = com.v2ray.ang.core.V2PlasAether.enabled &&
+            com.v2ray.ang.core.V2PlasAether.mode == com.v2ray.ang.core.V2PlasAetherCore.ONLY_AETHER
+        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty() && !aetherOnly) {
+            toast(R.string.title_file_chooser)
+            return
+        }
+""",
+    "allow Aether-only start without a selected profile",
+)
+
+
+edit(
     tunnel_manager,
     """        if (!isReload) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
