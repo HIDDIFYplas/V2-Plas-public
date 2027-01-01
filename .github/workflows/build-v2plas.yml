@@ -947,7 +947,7 @@ jobs:
           دانلود: اگر مطمئن نیستید، فایل universal را نصب کنید. گوشی‌های جدید می‌توانند arm64-v8a را نصب کنند که کوچک‌تر است.
           همیشه همان نوع فایل را نصب کنید تا نسخهٔ جدید روی قبلی نصب شود.
 
-          Telegram: @HIDDIFY_plas"
+          Telegram: @V2_plas"
 
           if [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas_test1" ] || [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas-test" ] || [ "$GITHUB_REPOSITORY" = "HIDDIFYplas/V2-Plas-public" ]; then
             NOTES="$NOTES
