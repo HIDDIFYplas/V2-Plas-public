@@ -1075,7 +1075,7 @@ edit(
     """        if (!isRunning()) {
             error("Core failed to start")
         }
-        FreeQuotaServiceMonitor.start(config.subscriptionId)
+        config?.let { FreeQuotaServiceMonitor.start(it.subscriptionId) }
 """,
     "start service-side free quota monitor after core startup",
 )
