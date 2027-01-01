@@ -1813,9 +1813,9 @@ edit(
             V2PlasAether.mode == V2PlasAetherCore.ONLY_AETHER
         val guid = MmkvManager.getSelectServer()
         if (guid.isNullOrBlank() && !aetherOnly) error("No server selected")
-        val config = guid?.let { MmkvManager.decodeServerConfig(it) }
-        if (guid != null && config == null) error("Failed to decode server config")
-        val resultContent = if (aetherOnly && guid.isNullOrBlank()) {
+        val config = if (aetherOnly) null else guid?.let { MmkvManager.decodeServerConfig(it) }
+        if (!aetherOnly && guid != null && config == null) error("Failed to decode server config")
+        val resultContent = if (aetherOnly) {
             Utils.readTextFromAssets(service, "v2ray_config_with_tun.json")
                 ?: error("Missing asset: v2ray_config_with_tun.json")
         } else {
