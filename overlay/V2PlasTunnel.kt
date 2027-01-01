@@ -136,15 +136,17 @@ object V2PlasTunnel {
             ) {
                 throw V2PlasTunnelCore.TunnelException("این نوع کانفیگ در حالت همراه Aether پشتیبانی نمی‌شود.")
             }
-            // There is intentionally no direct/standalone Aether mode: the selected V2 Plas
-            // profile remains the active proxy and Aether is only its chained transport hop.
             val port = V2PlasAether.start(context)
-            val result = V2PlasAetherCore.build(
-                config, port, main.finalMask?.isNullOrBlank() == false, Utils::isPureIpAddress,
-            )
+            val result = if (V2PlasAether.mode == V2PlasAetherCore.ONLY_AETHER) {
+                V2PlasAetherCore.buildOnly(config, port)
+            } else {
+                V2PlasAetherCore.build(
+                    config, port, main.finalMask?.isNullOrBlank() == false, Utils::isPureIpAddress,
+                )
+            }
             viaAether = true
             appliedToThisRun = true
-            V2PlasAether.note("engine linked in-process; selected profile retained; protocol=" + V2PlasAether.protocol)
+            V2PlasAether.note("engine linked in-process; mode=" + V2PlasAether.mode + " protocol=" + V2PlasAether.protocol)
             result
         } catch (e: V2PlasTunnelCore.TunnelException) {
             V2PlasAether.stop()
