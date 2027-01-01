@@ -115,7 +115,7 @@ jobs:
           python3 - <<'PY'
           import os, re, sys
           from pathlib import Path
-          value = os.environ.get("V2PLAS_FEED_BASE_URL", "").strip().rstrip("/")
+          value = os.environ.get("V2PLAS_FEED_BASE_URL", "").strip().rstrip("/") or "https://v2plas-public-feed.pages.dev"
           if value and not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?", value):
               sys.exit("ERROR: V2PLAS_FEED_BASE_URL must be a valid HTTPS static Pages base URL.")
           target = Path("V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/FeedEndpoint.kt")
