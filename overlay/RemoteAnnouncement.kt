@@ -346,6 +346,7 @@ fun RemoteAnnouncementHost() {
     var showInvite by remember { mutableStateOf(false) }
     var updateNotice by remember { mutableStateOf<UpdateNotice?>(null) }
     var announcement by remember { mutableStateOf<Announcement?>(null) }
+    var downloadedUpdateVersion by remember { mutableStateOf(-1) }
 
     LaunchedEffect(Unit) {
         showInvite = MmkvManager.decodeSettingsString(PREF_NEVER_SHOW_CHANNEL_INVITE) != "true"
@@ -373,9 +374,8 @@ fun RemoteAnnouncementHost() {
         // does not prevent an update notice after connectivity returns.
         while (true) {
             val latest = UpdateNoticeRepository.fetch()
-            if (latest != null && UpdateNoticeRepository.shouldShow(latest)) {
+            if (latest != null && latest.versionCode != downloadedUpdateVersion && UpdateNoticeRepository.shouldShow(latest)) {
                 updateNotice = latest
-                break
             }
             delay(30_000L)
         }
@@ -402,6 +402,7 @@ fun RemoteAnnouncementHost() {
                     updateNotice = null
                 },
                 onDownload = {
+                    downloadedUpdateVersion = current.versionCode
                     Utils.openUri(context, current.downloadUrl)
                     updateNotice = null
                 },
