@@ -696,7 +696,6 @@ jobs:
             readelf -h "$BIN" | grep -Fq "$MACHINE"
             install -m 755 "$BIN" "$GITHUB_WORKSPACE/V2rayNG/app/libs/$ABI/libpsiphon.so"
           done
-          done
 
       - name: Save Aether Rust build cache
         if: steps.aether_cache.outputs.cache-hit != 'true'
