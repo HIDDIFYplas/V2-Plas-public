@@ -15,7 +15,7 @@ import java.net.Socket
 /**
  * Aether engine lifecycle inside the V2 Plas VPN process.
  * The official Aether C ABI is linked as a native library; no Aether executable or app is spawned.
- * Its local SOCKS endpoint is used as the upstream hop in the selected V2 Plas profile chain.
+ * Its local SOCKS endpoint either carries the selected V2 Plas profile or serves as the only outbound.
  */
 object V2PlasAether {
     private val store by lazy { MMKV.mmkvWithID("v2plas_aether", MMKV.MULTI_PROCESS_MODE) }
